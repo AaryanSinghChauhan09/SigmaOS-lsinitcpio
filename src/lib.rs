@@ -26,6 +26,10 @@ pub enum CpioError {
     DataOverrun,
     #[error("entry '{0}' not found")]
     NotFound(String),
+    #[error("decompression with {0} failed: {1}")]
+    Decompress(String, String),
+    #[error("io error: {0}")]
+    Io(#[from] std::io::Error),
 }
 
 /// File type from the cpio mode field.
@@ -207,7 +211,9 @@ impl CpioArchive {
             };
 
             let idx = entries.len();
-            index.insert(name.clone(), idx);
+            let key = name.trim_start_matches('/');
+            let key = key.strip_prefix("./").unwrap_or(key);
+            index.insert(key.to_string(), idx);
             entries.push(CpioEntry {
                 ino,
                 mode,
@@ -238,9 +244,10 @@ impl CpioArchive {
         })
     }
 
-    /// Look up an entry by exact name (leading '/' tolerated).
+    /// Look up an entry by exact name (leading '/' and './' tolerated).
     pub fn get(&self, name: &str) -> Option<&CpioEntry> {
         let n = name.trim_start_matches('/');
+        let n = n.strip_prefix("./").unwrap_or(n);
         self.index.get(n).map(|&i| &self.entries[i])
     }
 
@@ -308,6 +315,70 @@ impl CpioArchive {
         }
         m
     }
+}
+
+/// Decompress initramfs image bytes, auto-detecting the compression
+/// format from magic bytes. Supported: gzip, xz, zstd, bzip2, lz4,
+/// lzma. Uncompressed cpio input is returned unchanged.
+///
+/// Uses the system decompressor binaries (`gzip -dc`, `xz -dc`, …),
+/// matching how mkinitcpio-produced images are consumed on the host.
+pub fn decompress_image(data: &[u8]) -> Result<Vec<u8>, CpioError> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let tool = if data.starts_with(&[0x1f, 0x8b]) {
+        "gzip"
+    } else if data.starts_with(&[0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00]) {
+        "xz"
+    } else if data.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]) {
+        "zstd"
+    } else if data.starts_with(b"BZh") {
+        "bzip2"
+    } else if data.starts_with(&[0x04, 0x22, 0x4d, 0x18]) {
+        "lz4"
+    } else if data.len() > 13 && data[0] == 0x5d {
+        "lzma"
+    } else {
+        return Ok(data.to_vec());
+    };
+
+    let mut child = Command::new(tool)
+        .arg("-dc")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| CpioError::Decompress(tool.into(), e.to_string()))?;
+    // Write stdin on a thread so a large image can't deadlock against
+    // the child's stdout pipe filling up.
+    let mut stdin = child.stdin.take().expect("stdin piped");
+    let input = data.to_vec();
+    let writer = std::thread::spawn(move || stdin.write_all(&input));
+    let out = child
+        .wait_with_output()
+        .map_err(|e| CpioError::Decompress(tool.into(), e.to_string()))?;
+    writer
+        .join()
+        .map_err(|_| CpioError::Decompress(tool.into(), "writer panicked".into()))?
+        .map_err(|e| CpioError::Decompress(tool.into(), e.to_string()))?;
+    if !out.status.success() {
+        return Err(CpioError::Decompress(
+            tool.into(),
+            String::from_utf8_lossy(&out.stderr).trim().to_string(),
+        ));
+    }
+    Ok(out.stdout)
+}
+
+/// Read an initramfs image file, decompress it, and parse the cpio
+/// archive. Returns the decompressed bytes (needed for `extract`)
+/// alongside the parsed archive.
+pub fn open(path: &std::path::Path) -> Result<(Vec<u8>, CpioArchive), CpioError> {
+    let raw = std::fs::read(path)?;
+    let image = decompress_image(&raw)?;
+    let archive = CpioArchive::parse(&image)?;
+    Ok((image, archive))
 }
 
 /// A file to write into a cpio image.
