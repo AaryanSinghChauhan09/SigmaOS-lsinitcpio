@@ -1,6 +1,6 @@
 ---
 name: sigmaos-lsinitcpio-maintenance
-description: Maintain SigmaOS-lsinitcpio (initramfs): Initramfs (cpio newc) inspector: list contents, modes, sizes; extract files; verify integrity — companion to sigmaos-mkinitcpio
+description: "Maintain SigmaOS-lsinitcpio (initramfs): Initramfs (cpio newc) inspector: list contents, modes, sizes; extract files; verify integrity — companion to sigmaos-mkinitcpio"
 ---
 
 # SigmaOS-lsinitcpio Maintenance & Parity Skill
