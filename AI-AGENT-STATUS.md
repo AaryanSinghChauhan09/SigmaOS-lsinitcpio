@@ -8,7 +8,7 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-lsinitcpio
 - **Description:** Initramfs (cpio newc) inspector: list contents, modes, sizes; extract files; verify integrity — companion to sigmaos-mkinitcpio
-- **Implementation:** Rust crate — 2 source file(s), ~669 LOC
+- **Implementation:** Rust — 3 source file(s), ~690 LOC + 1 shell script(s), ~77 LOC
 - **Language:** rust · **Maturity:** Beta
 - **Tests:** `tests/` present · **CI workflows:** 1
 - **Last commit:** docs(readme): document real CLI and model (2026-12-21)
