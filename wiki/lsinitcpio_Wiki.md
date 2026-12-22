@@ -6,7 +6,7 @@ Initramfs (cpio newc) inspector: list contents, modes, sizes; extract files; ver
 
 SigmaOS-lsinitcpio is a SigmaOS component. **Kind:** system-tool · **Category:** initramfs
 
-**Provides:** `cpio` `initramfs` `inspection`
+**Provides:** `cpio`, `initramfs`, `inspection`
 
 **Depends on:** (none)
 
