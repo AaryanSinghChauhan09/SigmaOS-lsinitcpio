@@ -6,7 +6,7 @@ gzip/xz/zstd/bzip2/lz4/lzma payloads.
 
 - **Category:** Boot / Base tools
 - **Language:** Rust
-- **Provides:** `sigmaos-lsinitcpio`
+- **Provides:** `cpio`, `initramfs`, `inspection`
 
 ## CLI
 
