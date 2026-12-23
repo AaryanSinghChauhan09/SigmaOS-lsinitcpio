@@ -4,7 +4,7 @@
 
 [component]
 name = "sigmaos-lsinitcpio"
-kind = "system-tool"
+kind = "system_tool"
 version = "0.1.0"
 format = "cargo"
 id = "sigmaos-lsinitcpio"
